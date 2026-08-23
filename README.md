@@ -18,16 +18,15 @@ overwritten.
 ## Features
 
 - Open, create, edit, reload, and delete remote Markdown pages
-- Use normal Neovim buffers and `:write`
-- Fuzzy-find pages with Telescope when available
-- Fall back to the dependency-free `vim.ui.select()` picker
+- Fuzzy-find pages with Telescope when available (fall back on `vim.ui.select()`)
+- Follow `[[Page]]`, `[[Page|Alias]]`, and `[[Page#Heading]]` links
+- Detect remote changes with ETags or a SilverBullet 2.9-compatible fallback
 - Preview remote Markdown pages inside Telescope
 - Search the full text of every page in a space
 - Find wiki-link backlinks to the current page
-- Follow `[[Page]]`, `[[Page|Alias]]`, and `[[Page#Heading]]` links
-- Detect remote changes with ETags or a SilverBullet 2.9-compatible fallback
 - Open the current page in a browser
-- Complete page names inside wiki links with the built-in omnifunc
+- Complete page names inside wiki links with the built-in omnifunc, or
+  opt-in nvim-cmp/blink.cmp sources
 - Connect to multiple named SilverBullet spaces
 - Resolve credentials only when making a request
 - Diagnose configuration, authentication, proxy, and connectivity problems
@@ -288,7 +287,9 @@ vim.api.nvim_create_autocmd("BufEnter", {
 ```
 
 ### Wiki-link completion
+Wiki-links completion is possible with native omni-func, [blink.nvim](https://github.com/saghen/blink.nvim) or [nvim-cmp](https://github.com/hrsh7th/nvim-cmp).
 
+#### Omnifunc
 Inside an unfinished wiki link, trigger the built-in omnifunc with
 `<C-x><C-o>` or map it to a preferred insert-mode key:
 
@@ -300,6 +301,42 @@ vim.keymap.set("i", "<C-l>", "<C-x><C-o>", {
 
 Selecting a page inserts the closing `]]`. Existing closing brackets are not
 duplicated.
+
+#### Opt-in nvim-cmp / blink.cmp integration
+
+If you use [nvim-cmp](https://github.com/hrsh7th/nvim-cmp) or
+[blink.cmp](https://github.com/Saghen/blink.cmp), silverbullet.nvim ships
+completion sources for wiki links as an opt-in alternative to the omnifunc,
+with live suggestions while typing.
+
+For nvim-cmp, the source is registered automatically when both plugins are
+loaded; just add it to your sources list:
+
+```lua
+require("cmp").setup({
+  sources = {
+    { name = "silverbullet" },
+    -- ... your other sources
+  },
+})
+```
+
+For blink.cmp, reference the source module explicitly (blink.cmp has no
+naming-convention auto-discovery):
+
+```lua
+require("blink.cmp").setup({
+  sources = {
+    default = { "lsp", "path", "buffer", "silverbullet" },
+    providers = {
+      silverbullet = {
+        name = "silverbullet",
+        module = "silverbullet.blink_source",
+      },
+    },
+  },
+})
+```
 
 ## Known limitations
 

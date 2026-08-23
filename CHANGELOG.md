@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `journal.template` string when the remote template cannot be fetched.
   Configurable via the new `journal` config table (`enabled`, `prefix`,
   `date_format`, `template_page`, `template`, `tag`).
+- Opt-in `nvim-cmp` and `blink.cmp` completion sources for wiki links
+  (`cmp_silverbullet`, `silverbullet.blink_source`), as an alternative to
+  the omnifunc for users of those completion engines.
 
 ### Changed
 
@@ -26,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The opt-in `silverbullet.blink_source` no longer errors with
+  `attempt to index field 'pos' (a nil value)` on blink.cmp versions whose
+  completion context omits `ctx.pos`; it now falls back to the deprecated
+  `ctx.cursor` field or the window cursor.
 - Page-completion lookup errors are now reported instead of failing
   silently.
 

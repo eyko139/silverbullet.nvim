@@ -90,6 +90,68 @@ vim.api.nvim_buf_set_lines(completion_buf, 0, -1, false, { "[[Tar]]" })
 vim.api.nvim_win_set_cursor(0, { 1, 5 })
 completion_items = require("silverbullet.completion").omnifunc(0, "Tar")
 equal("Target", completion_items[1].word, "completion does not duplicate closing brackets")
+
+local completion = require("silverbullet.completion")
+equal(nil, completion.link_start("no link here", 13), "link_start finds nothing outside a wiki link")
+equal(3, completion.link_start("A [[Tar", 7), "link_start locates the opening [[")
+equal(nil, completion.link_start("A [[Tar]]", 9), "link_start ignores a closed wiki link")
+
+local cmp_silverbullet = require("cmp_silverbullet")
+local cmp_items
+cmp_silverbullet.new():complete({
+  context = {
+    bufnr = completion_buf,
+    cursor_before_line = "A [[Tar",
+    cursor_after_line = "",
+    cursor = { row = 1, col = 7 },
+  },
+}, function(response)
+  cmp_items = response.items
+end)
+equal(1, #cmp_items, "cmp source finds one matching page")
+equal("Target]]", cmp_items[1].textEdit.newText, "cmp source closes the wiki link")
+equal(4, cmp_items[1].textEdit.range.start.character, "cmp source textEdit starts right after [[")
+equal(7, cmp_items[1].textEdit.range["end"].character, "cmp source textEdit ends at the cursor")
+
+local blink_silverbullet = require("silverbullet.blink_source")
+local blink_items
+blink_silverbullet.new():get_completions({
+  bufnr = completion_buf,
+  line = "A [[Tar",
+  pos = { row = 0, col = 7 },
+}, function(response)
+  blink_items = response.items
+end)
+equal(1, #blink_items, "blink source finds one matching page")
+equal("Target]]", blink_items[1].textEdit.newText, "blink source closes the wiki link")
+equal(4, blink_items[1].textEdit.range.start.character, "blink source textEdit starts right after [[")
+equal(7, blink_items[1].textEdit.range["end"].character, "blink source textEdit ends at the cursor")
+
+-- Older/newer blink.cmp releases have used different context field names for
+-- the cursor position (or omitted `pos` entirely); the source must still
+-- work by falling back to the deprecated array-style `cursor` field or the
+-- window cursor.
+vim.api.nvim_buf_set_lines(completion_buf, 0, -1, false, { "A [[Tar" })
+vim.api.nvim_win_set_cursor(0, { 1, 7 })
+local blink_items_no_pos
+blink_silverbullet.new():get_completions({
+  bufnr = completion_buf,
+  line = "A [[Tar",
+  cursor = { 1, 7 },
+}, function(response)
+  blink_items_no_pos = response.items
+end)
+equal(1, #blink_items_no_pos, "blink source falls back to the deprecated cursor field")
+equal("Target]]", blink_items_no_pos[1].textEdit.newText, "blink source fallback closes the wiki link")
+
+local blink_items_no_ctx_fields
+blink_silverbullet.new():get_completions({
+  bufnr = completion_buf,
+}, function(response)
+  blink_items_no_ctx_fields = response.items
+end)
+equal(1, #blink_items_no_ctx_fields, "blink source falls back to the window cursor and current line")
+
 local search = require("silverbullet.search")
 local matches = assert(search.full_text("test", "searchable phrase"))
 equal(1, #matches, "finds text across remote pages")

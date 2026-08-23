@@ -3,12 +3,19 @@ local state = require("silverbullet.state")
 
 local M = {}
 
+--- Find the start column (0-indexed, exclusive of the opening `[[`) of an
+--- unclosed wiki link before `col` on `line`, or nil if the cursor is not
+--- inside one. Shared by the omnifunc and the opt-in cmp/blink.cmp sources.
+function M.link_start(line, col)
+  local before = line:sub(1, col)
+  return before:match(".*()%[%[[^%]]*$")
+end
+
 function M.omnifunc(findstart, base)
   if findstart == 1 then
     local line = vim.api.nvim_get_current_line()
     local col = vim.api.nvim_win_get_cursor(0)[2]
-    local before = line:sub(1, col)
-    local start = before:match(".*()%[%[[^%]]*$")
+    local start = M.link_start(line, col)
     if not start then
       return -2
     end
