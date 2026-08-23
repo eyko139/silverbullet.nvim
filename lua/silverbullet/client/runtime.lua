@@ -5,18 +5,20 @@ local M = {}
 
 function M.literal(value)
   assert(type(value) == "string", "runtime.literal expects a string")
-  return '"' .. value:gsub("[\\\"\n\r\t\b\f%z\1-\31]", function(char)
-    local escapes = {
-      ["\\"] = "\\\\",
-      ['"'] = '\\"',
-      ["\n"] = "\\n",
-      ["\r"] = "\\r",
-      ["\t"] = "\\t",
-      ["\b"] = "\\b",
-      ["\f"] = "\\f",
-    }
-    return escapes[char] or ("\\%03d"):format(char:byte())
-  end) .. '"'
+  return '"'
+    .. value:gsub('[\\"\n\r\t\b\f%z\1-\31]', function(char)
+      local escapes = {
+        ["\\"] = "\\\\",
+        ['"'] = '\\"',
+        ["\n"] = "\\n",
+        ["\r"] = "\\r",
+        ["\t"] = "\\t",
+        ["\b"] = "\\b",
+        ["\f"] = "\\f",
+      }
+      return escapes[char] or ("\\%03d"):format(char:byte())
+    end)
+    .. '"'
 end
 
 function M.eval(space_name, expression)

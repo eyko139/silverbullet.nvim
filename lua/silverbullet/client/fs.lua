@@ -36,7 +36,9 @@ end
 function M.describe_error(response, operation)
   local status = response.status
   if status >= 300 and status < 400 then
-    return ("%s was redirected; reverse-proxy authentication may be intercepting SilverBullet API requests"):format(operation)
+    return ("%s was redirected; reverse-proxy authentication may be intercepting SilverBullet API requests"):format(
+      operation
+    )
   elseif status == 401 then
     return operation .. " failed: invalid or missing SilverBullet authentication"
   elseif status == 403 then
@@ -73,9 +75,7 @@ function M.list(space_name)
   end
   local content_type = response.headers["content-type"] or ""
   if content_type:find("text/html", 1, true) or response.body:match("^%s*<!DOCTYPE html") then
-    return nil,
-      "listing pages returned HTML; a reverse-proxy login page may be intercepting API requests",
-      response
+    return nil, "listing pages returned HTML; a reverse-proxy login page may be intercepting API requests", response
   end
   local ok, decoded = pcall(vim.json.decode, response.body)
   if not ok or type(decoded) ~= "table" then

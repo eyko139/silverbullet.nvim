@@ -13,11 +13,12 @@ local function cache_for(space)
 end
 
 local function index_for(space)
-  state.search_indexes[space] = state.search_indexes[space] or {
-    documents = {},
-    lines = {},
-    incoming = {},
-  }
+  state.search_indexes[space] = state.search_indexes[space]
+    or {
+      documents = {},
+      lines = {},
+      incoming = {},
+    }
   return state.search_indexes[space]
 end
 
@@ -98,10 +99,7 @@ local function rebuild_derived(index)
     end
     for _, outgoing in ipairs(document.outgoing) do
       index.incoming[outgoing.target] = index.incoming[outgoing.target] or {}
-      table.insert(
-        index.incoming[outgoing.target],
-        make_result(document, outgoing.text, outgoing.lnum, outgoing.col)
-      )
+      table.insert(index.incoming[outgoing.target], make_result(document, outgoing.text, outgoing.lnum, outgoing.col))
     end
   end
   local function result_order(a, b)

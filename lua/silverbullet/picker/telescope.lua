@@ -129,16 +129,9 @@ function M.search(space_name, query)
   if warning then
     log.warn(warning)
   end
-  pick(
-    resolved_name,
-    items,
-    ("Search SilverBullet (%s)"):format(resolved_name),
-    result_entry,
-    function(item)
-      common.open_result(resolved_name, item)
-    end,
-    query and query ~= "" and { default_text = query } or nil
-  )
+  pick(resolved_name, items, ("Search SilverBullet (%s)"):format(resolved_name), result_entry, function(item)
+    common.open_result(resolved_name, item)
+  end, query and query ~= "" and { default_text = query } or nil)
 end
 
 function M.backlinks(space_name, target_path)
@@ -156,15 +149,9 @@ function M.backlinks(space_name, target_path)
     log.notify(("No backlinks to %s found"):format(target_path:gsub("%.md$", "")))
     return
   end
-  pick(
-    resolved_name,
-    items,
-    ("Backlinks to %s"):format(target_path:gsub("%.md$", "")),
-    result_entry,
-    function(item)
-      common.open_result(resolved_name, item)
-    end
-  )
+  pick(resolved_name, items, ("Backlinks to %s"):format(target_path:gsub("%.md$", "")), result_entry, function(item)
+    common.open_result(resolved_name, item)
+  end)
 end
 
 return M

@@ -184,6 +184,20 @@ require("silverbullet").setup({
       -- layout_strategy = "vertical",
     },
   },
+
+  journal = {
+    enabled = true,
+    prefix = "Journal/",
+    date_format = "%Y-%m-%d",
+    -- Remote page fetched and instantiated for brand-new journal pages,
+    -- mirroring SilverBullet's own Library/Std/Journal/Template.
+    template_page = "Library/Std/Journal/Template",
+    -- Used only when template_page cannot be fetched (missing, no
+    -- permission, etc). os.date-style "\n" separated lines.
+    template = "#journal\n\n",
+    -- Substituted for ${config.get("journal.tag")} inside remote templates.
+    tag = "journal",
+  },
 })
 ```
 
@@ -207,6 +221,10 @@ Start with:
 | `:SilverBulletFollowLink` | Follow the wiki link under the cursor |
 | `:SilverBulletOpenWeb` | Open the current page in a browser |
 | `:SilverBulletHome` | Open `index.md` |
+| `:SilverBulletJournal [offset]` | Open the journal page `offset` days from today (default `0`) |
+| `:SilverBulletJournalToday` | Open today's journal page |
+| `:SilverBulletJournalYesterday` | Open yesterday's journal page |
+| `:SilverBulletJournalTomorrow` | Open tomorrow's journal page |
 | `:SilverBulletSearch [query]` | Search across the contents of all pages |
 | `:SilverBulletBacklinks` | Find pages linking to the current page |
 | `:SilverBulletOpen {page}` | Open an existing page |
@@ -217,6 +235,20 @@ Start with:
 | `:SilverBulletHealth` | Run the SilverBullet health check |
 
 New pages are created when their buffer is first written.
+
+Journal pages follow SilverBullet's own convention: `Journal/YYYY-MM-DD.md`
+by default. Opening a journal page that does not exist yet fetches the
+remote `journal.template_page` (see [Configuration
+Options](#configuration-options)) and instantiates it the way SilverBullet
+would: a `tags: meta/template` page's own frontmatter is unwrapped in favor
+of its nested `frontmatter: |` block, `${date.today()}`, `${date.tomorrow()}`,
+`${date.yesterday()}`, and `${config.get("journal.tag")}` expressions are
+evaluated, and the `|^|` cursor placeholder is consumed and used to position
+the cursor. Any other `${...}` expression is left unresolved with a warning.
+If the remote template cannot be fetched (missing, no permission, etc.), the
+local `journal.template` string is used instead. The page itself is still
+only created remotely on the first `:write`. Set `journal.enabled = false`
+to disable the feature.
 
 ### Keymaps
 
@@ -230,6 +262,7 @@ vim.keymap.set("n", "<leader>ss", "<Plug>(SilverBulletSearch)", { desc = "Search
 vim.keymap.set("n", "<leader>sb", "<Plug>(SilverBulletBacklinks)", { desc = "Show SilverBullet backlinks" })
 vim.keymap.set("n", "<CR>", "<Plug>(SilverBulletFollowLink)", { desc = "Follow SilverBullet link" })
 vim.keymap.set("n", "<leader>so", "<Plug>(SilverBulletOpenWeb)", { desc = "Open SilverBullet page in browser" })
+vim.keymap.set("n", "<leader>sj", "<Plug>(SilverBulletJournal)", { desc = "Open today's SilverBullet journal page" })
 ```
 
 #### Example: use `gd` to follow wiki links

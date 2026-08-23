@@ -11,7 +11,10 @@ function M.show_diff(buf, remote_content)
   vim.cmd("diffthis")
   vim.cmd("rightbelow vnew")
   local remote_buf = vim.api.nvim_get_current_buf()
-  vim.api.nvim_buf_set_name(remote_buf, "silverbullet-remote://" .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":t"))
+  vim.api.nvim_buf_set_name(
+    remote_buf,
+    "silverbullet-remote://" .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":t")
+  )
   vim.bo[remote_buf].buftype = "nofile"
   vim.bo[remote_buf].bufhidden = "wipe"
   vim.bo[remote_buf].swapfile = false

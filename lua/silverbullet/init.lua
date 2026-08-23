@@ -18,4 +18,8 @@ function M.search(query, space)
   return require("silverbullet.picker").search(space, query)
 end
 
+function M.journal(space, offset_days)
+  return require("silverbullet.journal").open(space, offset_days)
+end
+
 return M

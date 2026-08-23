@@ -36,7 +36,7 @@ local extracted = links.extract("[[One]] and [[Two|second]]")
 equal(2, #extracted, "extracts multiple wiki links")
 equal("Two", extracted[2].page, "extracts the second wiki-link target")
 
-equal([["Page \"One\"\\line\n"]], runtime.literal("Page \"One\"\\line\n"), "serializes Lua literals")
+equal([["Page \"One\"\\line\n"]], runtime.literal('Page "One"\\line\n'), "serializes Lua literals")
 equal("Authorization: <redacted>", log.redact("Authorization: Bearer secret"), "redacts authorization")
 equal("Bearer <redacted>", log.redact("Bearer abc.def"), "redacts bearer token")
 
@@ -155,5 +155,71 @@ equal("buffer body", assert(fs.read("test", "Buffer Page.md")).content, "writes 
 assert(fs.delete("test", "Buffer Page.md"))
 assert(fs.delete("test", "Source.md"))
 assert(fs.delete("test", "Target.md"))
+
+local journal = require("silverbullet.journal")
+local today_name = journal.page_name(0)
+assert(today_name:match("^Journal/%d%d%d%d%-%d%d%-%d%d$"), "builds default journal page name")
+local tomorrow_name = journal.page_name(1)
+assert(tomorrow_name ~= today_name, "offsets the journal page name by a day")
+
+-- No remote template page exists yet, so opening today's journal page must
+-- fall back to the local `journal.template` string.
+journal.open("test", 0)
+local journal_buf = vim.api.nvim_get_current_buf()
+local journal_state = assert(require("silverbullet.state").get(journal_buf))
+equal(today_name .. ".md", journal_state.path, "opens today's journal page")
+local journal_lines = vim.api.nvim_buf_get_lines(journal_buf, 0, -1, false)
+equal({ "#journal", "" }, journal_lines, "falls back to the local template when none is remote")
+assert(vim.bo[journal_buf].modified, "marks the templated journal buffer as modified")
+vim.cmd.write()
+equal(
+  "#journal\n",
+  assert(fs.read("test", today_name .. ".md")).content,
+  "writes the fallback-templated journal page"
+)
+
+journal.open("test", 0)
+equal(vim.api.nvim_get_current_buf(), journal_buf, "reopens the same journal buffer")
+journal_lines = vim.api.nvim_buf_get_lines(journal_buf, 0, -1, false)
+equal({ "#journal" }, journal_lines, "does not re-apply the template to an existing page")
+assert(fs.delete("test", today_name .. ".md"))
+
+-- Publish a remote `tags: meta/template` journal template, mirroring
+-- SilverBullet's own Library/Std/Journal/Template, and confirm it is
+-- fetched, its meta frontmatter unwrapped, its expressions evaluated, and
+-- its `|^|` cursor placeholder consumed.
+assert(fs.write("test", "Library/Std/Journal/Template.md", table.concat({
+  "---",
+  "tags: meta/template",
+  "frontmatter: |",
+  "  tags: journal",
+  "  date: ${date.today()}",
+  "---",
+  "# Journal",
+  "",
+  "* |^|",
+}, "\n")))
+
+local template_name = journal.page_name(2)
+journal.open("test", 2)
+local template_buf = vim.api.nvim_get_current_buf()
+local template_state = assert(require("silverbullet.state").get(template_buf))
+equal(template_name .. ".md", template_state.path, "opens the offset journal page")
+local template_lines = vim.api.nvim_buf_get_lines(template_buf, 0, -1, false)
+equal(7, #template_lines, "unwraps the template's meta frontmatter")
+equal("tags: journal", template_lines[2], "keeps the nested destination frontmatter")
+assert(template_lines[3]:match("^date: %d%d%d%d%-%d%d%-%d%d$"), "evaluates ${date.today()}")
+equal(
+  "date: " .. template_name:match("^Journal/(.+)$"),
+  template_lines[3],
+  "${date.today()} reflects the entry's own date, not the real today, for an offset entry"
+)
+equal("* ", template_lines[7], "strips the |^| cursor placeholder")
+equal({ 7, 1 }, vim.api.nvim_win_get_cursor(0), "places the cursor at the |^| marker")
+assert(vim.bo[template_buf].modified, "marks the remote-templated journal buffer as modified")
+vim.cmd.write()
+
+assert(fs.delete("test", template_name .. ".md"))
+assert(fs.delete("test", "Library/Std/Journal/Template.md"))
 
 print("silverbullet.nvim tests passed")

@@ -118,11 +118,13 @@ function M.request(space, request)
   end
   table.sort(header_lines)
 
-  local result = vim.system(args, {
-    stdin = table.concat(header_lines, "\n") .. "\n",
-    text = true,
-    timeout = opts.timeout_ms + 1000,
-  }):wait()
+  local result = vim
+    .system(args, {
+      stdin = table.concat(header_lines, "\n") .. "\n",
+      text = true,
+      timeout = opts.timeout_ms + 1000,
+    })
+    :wait()
   local raw_headers = read_file(header_path)
   local body = read_file(body_path)
   cleanup(cleanup_paths)

@@ -19,6 +19,14 @@ local defaults = {
     provider = "auto",
     telescope = {},
   },
+  journal = {
+    enabled = true,
+    prefix = "Journal/",
+    date_format = "%Y-%m-%d",
+    template_page = "Library/Std/Journal/Template",
+    template = "#journal\n\n",
+    tag = "journal",
+  },
 }
 
 local config
