@@ -259,20 +259,37 @@ vim.keymap.set("n", "<leader>sf", "<Plug>(SilverBulletFind)", { desc = "Find Sil
 vim.keymap.set("n", "<leader>sk", "<Plug>(SilverBulletSetToken)", { desc = "Set SilverBullet token" })
 vim.keymap.set("n", "<leader>ss", "<Plug>(SilverBulletSearch)", { desc = "Search SilverBullet pages" })
 vim.keymap.set("n", "<leader>sb", "<Plug>(SilverBulletBacklinks)", { desc = "Show SilverBullet backlinks" })
-vim.keymap.set("n", "<CR>", "<Plug>(SilverBulletFollowLink)", { desc = "Follow SilverBullet link" })
 vim.keymap.set("n", "<leader>so", "<Plug>(SilverBulletOpenWeb)", { desc = "Open SilverBullet page in browser" })
 vim.keymap.set("n", "<leader>sj", "<Plug>(SilverBulletJournal)", { desc = "Open today's SilverBullet journal page" })
 ```
 
-#### Example: use `gd` to follow wiki links
+> [!WARNING]
+> Do **not** map `<Plug>(SilverBulletFollowLink)` to `<CR>` (or any other key
+> with pre-existing meaning, such as `<C-]>`) globally with `vim.keymap.set("n", ...)`.
+> A global mapping overrides that key in *every* normal-mode buffer, including
+> the quickfix/location list, netrw, help, and other plugin windows, breaking
+> their native `<CR>` behavior. Always scope link-following keymaps to
+> SilverBullet buffers only, as shown below.
 
-This buffer-local mapping uses `gd` as "go to definition" for SilverBullet
-wiki links without replacing the normal LSP mapping in other buffers:
+#### Example: use `<CR>` or `gd` to follow wiki links
+
+These buffer-local mappings only apply inside SilverBullet buffers, so they
+don't replace `<CR>`'s normal behavior (e.g. in the quickfix window) or `gd`'s
+usual "go to definition" meaning (e.g. via LSP) in other buffers:
 
 ```lua
 vim.api.nvim_create_autocmd("BufEnter", {
   pattern = "silverbullet://*",
   callback = function(event)
+    vim.keymap.set(
+      "n",
+      "<CR>",
+      "<Plug>(SilverBulletFollowLink)",
+      {
+        buffer = event.buf,
+        desc = "Follow SilverBullet link",
+      }
+    )
     vim.keymap.set(
       "n",
       "gd",
