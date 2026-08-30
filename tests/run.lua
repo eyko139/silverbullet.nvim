@@ -56,6 +56,8 @@ require("silverbullet").setup({
   },
 })
 
+equal(true, require("silverbullet.config").get().search.local_index.async, "enables asynchronous indexing by default")
+
 local fs = require("silverbullet.client.fs")
 local configured_space = require("silverbullet.config").space("test")
 require("silverbullet.config").set_session_token("test", "test-token")
@@ -163,6 +165,35 @@ equal("Source.md", backlinks[1].path, "returns backlink source page")
 equal(1, backlinks[1].lnum, "returns backlink source line")
 
 require("silverbullet.state").invalidate_search_index("test")
+local async_matches
+local async_failures
+search.full_text_async("test", "searchable phrase", nil, function(items, err, failures)
+  assert(not err, err)
+  async_matches = items
+  async_failures = failures
+end)
+assert(
+  vim.wait(5000, function()
+    return async_matches ~= nil
+  end),
+  "asynchronous search completed"
+)
+equal(1, #async_matches, "asynchronous search finds text across remote pages")
+equal(0, #async_failures, "asynchronous search has no indexing failures")
+local async_backlinks
+search.backlinks_async("test", "Target.md", nil, function(items, err)
+  assert(not err, err)
+  async_backlinks = items
+end)
+assert(
+  vim.wait(5000, function()
+    return async_backlinks ~= nil
+  end),
+  "asynchronous backlink lookup completed"
+)
+equal(1, #async_backlinks, "asynchronous backlink lookup finds source pages")
+
+require("silverbullet.state").invalidate_search_index("test")
 require("silverbullet.state").invalidate_content("test")
 local indexed_read_count = 0
 local indexed_fs_read = fs.read
@@ -234,11 +265,7 @@ local journal_lines = vim.api.nvim_buf_get_lines(journal_buf, 0, -1, false)
 equal({ "#journal", "" }, journal_lines, "falls back to the local template when none is remote")
 assert(vim.bo[journal_buf].modified, "marks the templated journal buffer as modified")
 vim.cmd.write()
-equal(
-  "#journal\n",
-  assert(fs.read("test", today_name .. ".md")).content,
-  "writes the fallback-templated journal page"
-)
+equal("#journal\n", assert(fs.read("test", today_name .. ".md")).content, "writes the fallback-templated journal page")
 
 journal.open("test", 0)
 equal(vim.api.nvim_get_current_buf(), journal_buf, "reopens the same journal buffer")
@@ -250,17 +277,21 @@ assert(fs.delete("test", today_name .. ".md"))
 -- SilverBullet's own Library/Std/Journal/Template, and confirm it is
 -- fetched, its meta frontmatter unwrapped, its expressions evaluated, and
 -- its `|^|` cursor placeholder consumed.
-assert(fs.write("test", "Library/Std/Journal/Template.md", table.concat({
-  "---",
-  "tags: meta/template",
-  "frontmatter: |",
-  "  tags: journal",
-  "  date: ${date.today()}",
-  "---",
-  "# Journal",
-  "",
-  "* |^|",
-}, "\n")))
+assert(fs.write(
+  "test",
+  "Library/Std/Journal/Template.md",
+  table.concat({
+    "---",
+    "tags: meta/template",
+    "frontmatter: |",
+    "  tags: journal",
+    "  date: ${date.today()}",
+    "---",
+    "# Journal",
+    "",
+    "* |^|",
+  }, "\n")
+))
 
 local template_name = journal.page_name(2)
 journal.open("test", 2)

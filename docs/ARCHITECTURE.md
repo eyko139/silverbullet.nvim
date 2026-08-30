@@ -95,7 +95,7 @@ The plugin targets Neovim 0.10 or newer and uses the following core APIs.
 `vim.system(argv, opts)` executes `curl` and credential-provider commands
 without constructing a shell command string.
 
-The transport calls:
+The synchronous transport path calls:
 
 ```lua
 vim.system(args, {
@@ -105,11 +105,14 @@ vim.system(args, {
 }):wait()
 ```
 
-Important properties of this use:
+The default asynchronous local search index uses the callback form of
+`vim.system()` for its page-body reads instead.
+
+Important properties of both uses:
 
 - `args` is an argv table, so no `sh -c` or shell interpolation is involved.
 - request headers are supplied through standard input;
-- `:wait()` makes page reads and writes synchronous;
+- the synchronous path uses `:wait()` for page reads and writes;
 - the result supplies `code`, `stdout`, and `stderr`;
 - Neovim's timeout is slightly longer than `curl --max-time`, allowing curl to
   report its own timeout first.
@@ -457,6 +460,13 @@ After defaults are merged, the configuration is conceptually:
   picker = {
     provider = "auto",
     telescope = {},
+  },
+  search = {
+    local_index = {
+      async = true,
+      max_concurrency = 4,
+      progress = true,
+    },
   },
 }
 ```
@@ -965,11 +975,11 @@ The notification title is always `silverbullet.nvim`.
 
 ### `lua/silverbullet/async.lua`
 
-Currently contains a minimal `vim.schedule()` wrapper.
+Currently contains a minimal `vim.schedule()` wrapper reserved for future
+shared scheduling utilities.
 
-It is not used by the current synchronous core. It reserves a small
-abstraction point for future asynchronous list/picker work without changing
-callers to depend directly on scheduling details.
+The curl transport exposes `request_async()` directly for the default
+background local search index.
 
 ### `lua/silverbullet/transport/curl.lua`
 
@@ -986,6 +996,7 @@ Responsibilities:
 - write PUT bodies to temporary files;
 - parse status and response headers;
 - normalize response objects;
+- expose synchronous and callback-based request APIs;
 - redact transport errors;
 - remove temporary files.
 
@@ -1072,6 +1083,10 @@ Provides the remote-content index shared by search, backlinks, and previews.
 It:
 
 - reads pages through `client/fs.lua`;
+- exposes synchronous and callback-based asynchronous refresh paths;
+- by default, starts up to `search.local_index.max_concurrency` simultaneous
+  page reads after the filesystem listing has completed; set
+  `search.local_index.async = false` to use the synchronous path;
 - keeps a session-local document index per space;
 - compares `last_modified` and `size` from `pages.list()` with indexed
   metadata;
@@ -1390,8 +1405,10 @@ features.
   matching when installed.
 - Neither picker currently applies custom exact-basename, path-component, or
   recency weighting beyond its provider's normal sorter.
-- Full-text indexing reads every Markdown page synchronously when its content
-  is first indexed, which can be slow for large or high-latency spaces.
+- Full-text indexing reads every Markdown page when its content is first
+  indexed. The default asynchronous local index keeps Neovim responsive while
+  page bodies are fetched, but its initial filesystem listing remains
+  synchronous.
 - The incremental index is process-local and is rebuilt after restarting
   Neovim.
 - Unreadable or stale listing entries are skipped with a warning. Results from
@@ -1413,8 +1430,9 @@ features.
 - A forced overwrite deliberately sends no precondition.
 - There is no offline cache or synchronization queue.
 - Attachments and image pasting are not implemented.
-- Read, write, page listing, content indexing, completion, previews, and
-  health requests are synchronous.
+- Writes, page listing, completion, previews, and health requests are
+  synchronous. Content indexing is asynchronous by default and can be made
+  synchronous with `search.local_index.async = false`.
 - The transport is designed for Linux and macOS behavior; Windows temporary
   file and curl behavior has not been validated.
 

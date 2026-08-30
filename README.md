@@ -1,9 +1,5 @@
 # silverbullet.nvim
 
-> [!IMPORTANT]
-> **Experimental alpha (`v0.1.0`).** The core workflow is usable, but APIs and
-> behavior may change while the plugin receives broader real-world testing.
-
 Edit a remote [SilverBullet](https://silverbullet.md) space as a native Neovim
 Markdown workspace.
 
@@ -167,6 +163,16 @@ require("silverbullet").setup({
   cache = {
     page_list_ttl_ms = 5000,
     page_content_ttl_ms = 30000,
+  },
+
+  search = {
+    local_index = {
+      -- Page bodies are indexed in the background for search and backlinks.
+      -- Set false to retain synchronous indexing.
+      async = true,
+      max_concurrency = 4,
+      progress = true,
+    },
   },
 
   conflict = {
@@ -376,6 +382,12 @@ content, searchable lines, and outgoing wiki links. Later searches compare the
 cached document metadata with `GET /.fs` and download only new or changed
 pages. Writes and deletes made through the plugin invalidate the affected
 document immediately.
+
+By default, page bodies are indexed in the background. Set
+`search.local_index.async = false` to use synchronous indexing instead.
+`max_concurrency` limits simultaneous page-body requests (default `4`), and
+`progress = true` reports when background indexing begins. The initial
+`GET /.fs` listing is still synchronous.
 
 With Telescope, each indexed non-empty line becomes a fuzzy-searchable entry
 and the complete page is shown in a Markdown preview at the matching line. The

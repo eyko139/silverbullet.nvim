@@ -19,6 +19,13 @@ local defaults = {
     provider = "auto",
     telescope = {},
   },
+  search = {
+    local_index = {
+      async = true,
+      max_concurrency = 4,
+      progress = true,
+    },
+  },
   journal = {
     enabled = true,
     prefix = "Journal/",
@@ -68,6 +75,17 @@ function M.setup(opts)
   if type(config.transport.timeout_ms) ~= "number" or config.transport.timeout_ms <= 0 then
     error("transport.timeout_ms must be a positive number")
   end
+  local local_index = config.search.local_index
+  if type(local_index.async) ~= "boolean" then
+    error("search.local_index.async must be a boolean")
+  end
+  if type(local_index.max_concurrency) ~= "number" or local_index.max_concurrency < 1 then
+    error("search.local_index.max_concurrency must be a positive number")
+  end
+  if type(local_index.progress) ~= "boolean" then
+    error("search.local_index.progress must be a boolean")
+  end
+  local_index.max_concurrency = math.floor(local_index.max_concurrency)
   return config
 end
 

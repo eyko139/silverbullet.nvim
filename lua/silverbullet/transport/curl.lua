@@ -65,7 +65,7 @@ local function cleanup(paths)
   end
 end
 
-function M.request(space, request)
+local function prepare_request(space, request)
   local opts = config.get().transport
   local header_path = temp_file()
   local body_path = temp_file()
@@ -118,16 +118,23 @@ function M.request(space, request)
   end
   table.sort(header_lines)
 
-  local result = vim
-    .system(args, {
+  return {
+    args = args,
+    cleanup_paths = cleanup_paths,
+    header_path = header_path,
+    body_path = body_path,
+    options = {
       stdin = table.concat(header_lines, "\n") .. "\n",
       text = true,
       timeout = opts.timeout_ms + 1000,
-    })
-    :wait()
-  local raw_headers = read_file(header_path)
-  local body = read_file(body_path)
-  cleanup(cleanup_paths)
+    },
+  }
+end
+
+local function finish_request(prepared, result)
+  local raw_headers = read_file(prepared.header_path)
+  local body = read_file(prepared.body_path)
+  cleanup(prepared.cleanup_paths)
   local status, response_headers = parse_headers(raw_headers)
   if result.code ~= 0 and status == 0 then
     local detail = vim.trim(result.stderr or "")
@@ -146,6 +153,32 @@ function M.request(space, request)
     body = body,
     stderr = log.redact(result.stderr or ""),
   }
+end
+
+function M.request(space, request)
+  local prepared, err = prepare_request(space, request)
+  if not prepared then
+    return nil, err
+  end
+  return finish_request(prepared, vim.system(prepared.args, prepared.options):wait())
+end
+
+--- Execute a request without blocking Neovim. The callback receives the same
+--- `(response, error)` pair as `request()`.
+function M.request_async(space, request, callback)
+  local prepared, err = prepare_request(space, request)
+  if not prepared then
+    vim.schedule(function()
+      callback(nil, err)
+    end)
+    return
+  end
+  vim.system(prepared.args, prepared.options, function(result)
+    local response, request_err = finish_request(prepared, result)
+    vim.schedule(function()
+      callback(response, request_err)
+    end)
+  end)
 end
 
 return M

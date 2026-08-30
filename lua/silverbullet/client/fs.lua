@@ -19,6 +19,17 @@ local function request(space_name, method, endpoint, opts)
   return response
 end
 
+local function request_async(space_name, method, endpoint, opts, callback)
+  local space = config.space(space_name)
+  opts = opts or {}
+  transport.request_async(space, {
+    method = method,
+    url = space.url .. endpoint,
+    headers = opts.headers,
+    body = opts.body,
+  }, callback)
+end
+
 local function metadata(headers, fallback)
   fallback = fallback or {}
   return {
@@ -111,6 +122,32 @@ function M.read(space_name, path)
     content = response.body,
     meta = metadata(response.headers, { name = path }),
   }, nil, response
+end
+
+--- Read a page without blocking Neovim. The callback receives
+--- `(result, error, response)`, matching `read()`.
+function M.read_async(space_name, path, callback)
+  local encoded, encode_err = uri.encode_path(path)
+  if not encoded then
+    vim.schedule(function()
+      callback(nil, encode_err)
+    end)
+    return
+  end
+  request_async(space_name, "GET", "/.fs/" .. encoded, nil, function(response, err)
+    if not response then
+      callback(nil, err)
+      return
+    end
+    if response.status ~= 200 then
+      callback(nil, M.describe_error(response, "reading page"), response)
+      return
+    end
+    callback({
+      content = response.body,
+      meta = metadata(response.headers, { name = path }),
+    }, nil, response)
+  end)
 end
 
 function M.write(space_name, path, content, precondition)

@@ -118,9 +118,11 @@ function M.find(space_name)
   end)
 end
 
-function M.search(space_name, query)
-  local _, resolved_name = config.space(space_name)
-  local items, err, failures = search.full_text(resolved_name)
+local function local_index_options()
+  return config.get().search.local_index
+end
+
+local function show_search_results(resolved_name, items, err, failures, query)
   if not items then
     log.error(err)
     return
@@ -134,9 +136,23 @@ function M.search(space_name, query)
   end, query and query ~= "" and { default_text = query } or nil)
 end
 
-function M.backlinks(space_name, target_path)
+function M.search(space_name, query)
   local _, resolved_name = config.space(space_name)
-  local items, err, failures = search.backlinks(resolved_name, target_path)
+  local options = local_index_options()
+  if options.async then
+    if options.progress then
+      log.notify("Indexing SilverBullet pages in the background")
+    end
+    search.full_text_async(resolved_name, nil, options, function(items, err, failures)
+      show_search_results(resolved_name, items, err, failures, query)
+    end)
+    return
+  end
+  local items, err, failures = search.full_text(resolved_name)
+  show_search_results(resolved_name, items, err, failures, query)
+end
+
+local function show_backlinks(resolved_name, target_path, items, err, failures)
   if not items then
     log.error(err)
     return
@@ -152,6 +168,22 @@ function M.backlinks(space_name, target_path)
   pick(resolved_name, items, ("Backlinks to %s"):format(target_path:gsub("%.md$", "")), result_entry, function(item)
     common.open_result(resolved_name, item)
   end)
+end
+
+function M.backlinks(space_name, target_path)
+  local _, resolved_name = config.space(space_name)
+  local options = local_index_options()
+  if options.async then
+    if options.progress then
+      log.notify("Indexing SilverBullet pages in the background")
+    end
+    search.backlinks_async(resolved_name, target_path, options, function(items, err, failures)
+      show_backlinks(resolved_name, target_path, items, err, failures)
+    end)
+    return
+  end
+  local items, err, failures = search.backlinks(resolved_name, target_path)
+  show_backlinks(resolved_name, target_path, items, err, failures)
 end
 
 return M

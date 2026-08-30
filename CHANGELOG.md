@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Local indexing for `:SilverBulletSearch` and `:SilverBulletBacklinks` now
+  fetches page bodies asynchronously by default. Set
+  `search.local_index.async = false` to use synchronous indexing;
+  `max_concurrency` limits simultaneous page reads and `progress` controls the
+  background-indexing notification.
 - Journal support: `:SilverBulletJournal [offset]`,
   `:SilverBulletJournalToday`, `:SilverBulletJournalYesterday`,
   `:SilverBulletJournalTomorrow`, and the `<Plug>(SilverBulletJournal)`

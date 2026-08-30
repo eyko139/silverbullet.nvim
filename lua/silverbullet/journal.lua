@@ -85,15 +85,17 @@ local function evaluate_expressions(content, offset_days)
       return journal.tag or "journal"
     end,
   }
-  return (content:gsub("%${%s*(.-)%s*}", function(expr)
-    for pattern, resolve in pairs(resolvers) do
-      if expr:match("^" .. pattern .. "$") then
-        return resolve()
+  return (
+    content:gsub("%${%s*(.-)%s*}", function(expr)
+      for pattern, resolve in pairs(resolvers) do
+        if expr:match("^" .. pattern .. "$") then
+          return resolve()
+        end
       end
-    end
-    log.warn(('journal template expression "%s" is not supported and was left unresolved'):format(expr))
-    return "${" .. expr .. "}"
-  end))
+      log.warn(('journal template expression "%s" is not supported and was left unresolved'):format(expr))
+      return "${" .. expr .. "}"
+    end)
+  )
 end
 
 --- Strip SilverBullet's `|^|` cursor placeholder, returning the remaining
@@ -126,7 +128,7 @@ local function fetch_template(space_name)
   local result, read_err = fs.read(space_name, path)
   if not result then
     log.warn(
-      ('could not fetch the remote journal template %q (%s); using the local fallback template'):format(
+      ("could not fetch the remote journal template %q (%s); using the local fallback template"):format(
         journal.template_page,
         read_err
       )

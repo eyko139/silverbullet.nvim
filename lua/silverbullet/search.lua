@@ -195,6 +195,149 @@ function M.refresh(space_name, opts)
   return index, nil, failures
 end
 
+--- Refresh the local index without blocking Neovim while page bodies are read.
+--- The page listing remains synchronous because the filesystem client currently
+--- exposes no asynchronous listing API. `callback` receives `(index, error,
+--- failures)`. `opts.on_progress(completed, total)` is called after each read.
+function M.refresh_async(space_name, opts, callback)
+  opts = opts or {}
+  local _, resolved_name = config.space(space_name)
+  local page_items, list_err = pages.list(resolved_name, { refresh = opts.refresh_listing or opts.refresh })
+  if not page_items then
+    callback(nil, list_err)
+    return
+  end
+
+  local index = index_for(resolved_name)
+  local dirty = state.search_index_dirty[resolved_name] or {}
+  local present = {}
+  local pending = {}
+  for _, page in ipairs(page_items) do
+    present[page.path] = true
+    local current = index.documents[page.path]
+    if opts.refresh or dirty[page.path] or metadata_changed(current, page) then
+      table.insert(pending, page)
+    end
+  end
+
+  local failures = {}
+  local changed = false
+  local completed = 0
+  local next_page = 1
+  local active = 0
+  local max_concurrency = math.floor(opts.max_concurrency or config.get().search.local_index.max_concurrency)
+
+  local function finish()
+    for path in pairs(index.documents) do
+      if not present[path] then
+        index.documents[path] = nil
+        dirty[path] = nil
+        state.invalidate_content(resolved_name, path)
+        changed = true
+      end
+    end
+    state.search_index_dirty[resolved_name] = dirty
+    if changed or not index.built then
+      rebuild_derived(index)
+      index.built = true
+    end
+    if vim.tbl_isempty(index.documents) and #failures > 0 then
+      local first = failures[1]
+      callback(nil, ("could not index any pages; first failure was %s: %s"):format(first.path, first.error), failures)
+      return
+    end
+    callback(index, nil, failures)
+  end
+
+  local launch
+  launch = function()
+    while active < max_concurrency and next_page <= #pending do
+      local page = pending[next_page]
+      next_page = next_page + 1
+      active = active + 1
+      fs.read_async(resolved_name, page.path, function(result, read_err)
+        active = active - 1
+        completed = completed + 1
+        if result then
+          cache_for(resolved_name)[page.path] = {
+            at = vim.uv.now(),
+            content = result.content,
+            meta = result.meta,
+          }
+          index.documents[page.path] = build_document(page, result.content, result.meta)
+          dirty[page.path] = nil
+          changed = true
+        else
+          table.insert(failures, {
+            path = page.path,
+            error = read_err and read_err ~= "" and read_err or "unknown read failure",
+          })
+        end
+        if opts.on_progress then
+          opts.on_progress(completed, #pending)
+        end
+        if next_page <= #pending then
+          launch()
+        elseif active == 0 then
+          finish()
+        end
+      end)
+    end
+    if #pending == 0 then
+      finish()
+    end
+  end
+  launch()
+end
+
+function M.full_text_async(space_name, query, opts, callback)
+  M.refresh_async(space_name, opts, function(index, err, failures)
+    if not index then
+      callback(nil, err, failures)
+      return
+    end
+    local needle = query and query:lower() or nil
+    if needle == "" then
+      needle = nil
+    end
+    if not needle then
+      callback(vim.deepcopy(index.lines), nil, failures)
+      return
+    end
+    local matches = {}
+    for _, entry in ipairs(index.lines) do
+      local column = entry.text:lower():find(needle, 1, true)
+      if column then
+        local match = vim.deepcopy(entry)
+        match.col = column
+        table.insert(matches, match)
+      end
+    end
+    callback(matches, nil, failures)
+  end)
+end
+
+function M.backlinks_async(space_name, target_path, opts, callback)
+  local normalized_target, path_err = uri.page_path(target_path)
+  if not normalized_target then
+    callback(nil, path_err)
+    return
+  end
+  M.refresh_async(space_name, opts, function(index, err, failures)
+    if not index then
+      callback(nil, err, failures)
+      return
+    end
+    local matches = {}
+    for _, entry in ipairs(index.incoming[normalized_target:lower()] or {}) do
+      if entry.path:lower() ~= normalized_target:lower() then
+        table.insert(matches, vim.deepcopy(entry))
+      end
+    end
+    callback(matches, nil, failures)
+  end)
+end
+
 function M.documents(space_name, opts)
   local index, err, failures = M.refresh(space_name, opts)
   if not index then
