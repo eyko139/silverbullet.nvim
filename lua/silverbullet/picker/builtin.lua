@@ -56,14 +56,16 @@ local function report_results(items, err, failures, prompt, space_name)
   select_results(items, prompt, space_name)
 end
 
-function M.search(space_name, query)
+function M.search(space_name, query, opts)
   local _, resolved_name = config.space(space_name)
+  local include_builtin = opts and opts.include_builtin or false
   local function run(value)
     if not value or value == "" then
       return
     end
-    local options = local_index_options()
-    local prompt = ("Search SilverBullet (%s):"):format(resolved_name)
+    local options = vim.tbl_extend("force", local_index_options(), { include_builtin = include_builtin })
+    local prompt = include_builtin and ("Search SilverBullet incl. built-ins (%s):"):format(resolved_name)
+      or ("Search SilverBullet (%s):"):format(resolved_name)
     if options.async then
       if options.progress then
         log.notify("Indexing SilverBullet pages in the background")
@@ -73,7 +75,7 @@ function M.search(space_name, query)
       end)
       return
     end
-    local items, err, failures = search.full_text(resolved_name, value)
+    local items, err, failures = search.full_text(resolved_name, value, options)
     report_results(items, err, failures, prompt, resolved_name)
   end
   if query and query ~= "" then

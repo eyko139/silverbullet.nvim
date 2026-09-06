@@ -18,7 +18,8 @@ overwritten.
 - Follow `[[Page]]`, `[[Page|Alias]]`, and `[[Page#Heading]]` links
 - Detect remote changes with ETags or a SilverBullet 2.9-compatible fallback
 - Preview remote Markdown pages inside Telescope
-- Search the full text of every page in a space
+- Search the full text of every page in a space, with built-in library pages
+  excluded by default
 - Find wiki-link backlinks to the current page
 - Open the current page in a browser
 - Complete page names inside wiki links with the built-in omnifunc, or
@@ -166,6 +167,10 @@ require("silverbullet").setup({
   },
 
   search = {
+    -- Page paths matching any of these Lua patterns are treated as built-in
+    -- (library) content and skipped by `:SilverBulletSearch`.
+    -- `:SilverBulletSearchAll` searches them as well.
+    builtin_patterns = { "^Library/", "^_plugs/" },
     local_index = {
       -- Page bodies are indexed in the background for search and backlinks.
       -- Set false to retain synchronous indexing.
@@ -230,7 +235,8 @@ Start with:
 | `:SilverBulletJournalToday` | Open today's journal page |
 | `:SilverBulletJournalYesterday` | Open yesterday's journal page |
 | `:SilverBulletJournalTomorrow` | Open tomorrow's journal page |
-| `:SilverBulletSearch [query]` | Search across the contents of all pages |
+| `:SilverBulletSearch [query]` | Search page contents, skipping built-in/library pages |
+| `:SilverBulletSearchAll [query]` | Search the contents of every page, including built-ins |
 | `:SilverBulletBacklinks` | Find pages linking to the current page |
 | `:SilverBulletOpen {page}` | Open an existing page |
 | `:SilverBulletNew {page}` | Open a new empty page |
@@ -264,6 +270,7 @@ mappings that can be assigned in your configuration:
 vim.keymap.set("n", "<leader>sf", "<Plug>(SilverBulletFind)", { desc = "Find SilverBullet page" })
 vim.keymap.set("n", "<leader>sk", "<Plug>(SilverBulletSetToken)", { desc = "Set SilverBullet token" })
 vim.keymap.set("n", "<leader>ss", "<Plug>(SilverBulletSearch)", { desc = "Search SilverBullet pages" })
+vim.keymap.set("n", "<leader>sS", "<Plug>(SilverBulletSearchAll)", { desc = "Search all SilverBullet pages" })
 vim.keymap.set("n", "<leader>sb", "<Plug>(SilverBulletBacklinks)", { desc = "Show SilverBullet backlinks" })
 vim.keymap.set("n", "<leader>so", "<Plug>(SilverBulletOpenWeb)", { desc = "Open SilverBullet page in browser" })
 vim.keymap.set("n", "<leader>sj", "<Plug>(SilverBulletJournal)", { desc = "Open today's SilverBullet journal page" })
@@ -375,7 +382,14 @@ require("blink.cmp").setup({
 ```vim
 :SilverBulletSearch
 :SilverBulletSearch deployment notes
+:SilverBulletSearchAll deployment notes
 ```
+
+`:SilverBulletSearch` skips SilverBullet's built-in content: page paths that
+match any pattern in `search.builtin_patterns` (`^Library/` and `^_plugs/` by
+default) are excluded from the results. `:SilverBulletSearchAll` searches every
+indexed page, including those built-in and library pages. Both commands share
+the same index, so the exclusion costs no extra requests.
 
 The first search in a Neovim session builds a shared local index of page
 content, searchable lines, and outgoing wiki links. Later searches compare the

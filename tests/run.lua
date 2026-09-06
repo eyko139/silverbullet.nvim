@@ -155,10 +155,17 @@ end)
 equal(1, #blink_items_no_ctx_fields, "blink source falls back to the window cursor and current line")
 
 local search = require("silverbullet.search")
+assert(fs.write("test", "Library/Std/Sample.md", "Unique searchable phrase in a library page\n"))
+require("silverbullet.state").invalidate_pages("test")
+require("silverbullet.state").invalidate_search_index("test")
+equal(true, search.is_builtin("Library/Std/Sample.md"), "treats Library pages as built-in")
+equal(false, search.is_builtin("Source.md"), "treats regular pages as user content")
 local matches = assert(search.full_text("test", "searchable phrase"))
 equal(1, #matches, "finds text across remote pages")
 equal("Source.md", matches[1].path, "returns the matching page")
 equal(2, matches[1].lnum, "returns the matching line")
+local all_matches = assert(search.full_text("test", "searchable phrase", { include_builtin = true }))
+equal(2, #all_matches, "searching everything includes built-in pages")
 local backlinks = assert(search.backlinks("test", "Target.md"))
 equal(1, #backlinks, "finds backlinks across remote pages")
 equal("Source.md", backlinks[1].path, "returns backlink source page")
@@ -180,6 +187,20 @@ assert(
 )
 equal(1, #async_matches, "asynchronous search finds text across remote pages")
 equal(0, #async_failures, "asynchronous search has no indexing failures")
+local async_all_matches
+search.full_text_async("test", "searchable phrase", { include_builtin = true }, function(items, err)
+  assert(not err, err)
+  async_all_matches = items
+end)
+assert(
+  vim.wait(5000, function()
+    return async_all_matches ~= nil
+  end),
+  "asynchronous search including built-ins completed"
+)
+equal(2, #async_all_matches, "asynchronous search can include built-in pages")
+assert(fs.delete("test", "Library/Std/Sample.md"))
+require("silverbullet.state").invalidate_pages("test")
 local async_backlinks
 search.backlinks_async("test", "Target.md", nil, function(items, err)
   assert(not err, err)

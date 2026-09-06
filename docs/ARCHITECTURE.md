@@ -462,6 +462,7 @@ After defaults are merged, the configuration is conceptually:
     telescope = {},
   },
   search = {
+    builtin_patterns = { "^Library/", "^_plugs/" },
     local_index = {
       async = true,
       max_concurrency = 4,
@@ -1098,6 +1099,9 @@ It:
 - builds searchable line entries;
 - exposes case-insensitive literal full-text matching entirely against local
   indexed lines;
+- classifies page paths as built-in through `search.is_builtin()` using the
+  `search.builtin_patterns` Lua patterns, and filters them out of full-text
+  results unless the caller passes `include_builtin = true`;
 - records page, line, column, and complete page content for every result;
 - extracts outgoing wiki links and builds an inverted target-to-source
   backlink map;
@@ -1234,7 +1238,8 @@ Health checks intentionally avoid printing credentials or request headers.
 | `SilverBulletHealth` | Executes `checkhealth silverbullet` |
 | `SilverBulletSetToken [space]` | Prompts with `inputsecret()` and sets an in-memory token override |
 | `SilverBulletFind` | Calls the configured page picker |
-| `SilverBulletSearch [query]` | Searches all indexed page lines |
+| `SilverBulletSearch [query]` | Searches indexed page lines, excluding built-in pages |
+| `SilverBulletSearchAll [query]` | Searches all indexed page lines, including built-in pages |
 | `SilverBulletBacklinks` | Finds wiki links targeting the current page |
 | `SilverBulletOpen` | Opens a normalized page in the default space |
 | `SilverBulletNew` | Uses the same open path; a `404` becomes an empty buffer |
@@ -1254,6 +1259,7 @@ during `BufReadCmd`.
 <Plug>(SilverBulletFind)
 <Plug>(SilverBulletSetToken)
 <Plug>(SilverBulletSearch)
+<Plug>(SilverBulletSearchAll)
 <Plug>(SilverBulletBacklinks)
 <Plug>(SilverBulletFollowLink)
 <Plug>(SilverBulletOpenWeb)

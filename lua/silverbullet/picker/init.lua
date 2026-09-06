@@ -21,9 +21,9 @@ function M.find(space_name)
   return require("silverbullet.picker." .. provider).find(space_name)
 end
 
-function M.search(space_name, query)
+function M.search(space_name, query, opts)
   local provider = M.resolve_provider(require("silverbullet.config").get().picker.provider)
-  return require("silverbullet.picker." .. provider).search(space_name, query)
+  return require("silverbullet.picker." .. provider).search(space_name, query, opts)
 end
 
 function M.backlinks(space_name, target_path)

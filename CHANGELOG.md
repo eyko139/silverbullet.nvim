@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `:SilverBulletSearch` now skips SilverBullet's built-in/library pages;
+  the new `:SilverBulletSearchAll` command (and
+  `<Plug>(SilverBulletSearchAll)`) searches every page, including built-ins.
+  The excluded paths are configurable via `search.builtin_patterns`
+  (default `{ "^Library/", "^_plugs/" }`).
+
 - Local indexing for `:SilverBulletSearch` and `:SilverBulletBacklinks` now
   fetches page bodies asynchronously by default. Set
   `search.local_index.async = false` to use synchronous indexing;

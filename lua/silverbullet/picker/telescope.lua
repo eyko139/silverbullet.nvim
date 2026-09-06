@@ -122,7 +122,7 @@ local function local_index_options()
   return config.get().search.local_index
 end
 
-local function show_search_results(resolved_name, items, err, failures, query)
+local function show_search_results(resolved_name, items, err, failures, query, include_builtin)
   if not items then
     log.error(err)
     return
@@ -131,25 +131,28 @@ local function show_search_results(resolved_name, items, err, failures, query)
   if warning then
     log.warn(warning)
   end
-  pick(resolved_name, items, ("Search SilverBullet (%s)"):format(resolved_name), result_entry, function(item)
+  local title = include_builtin and ("Search SilverBullet incl. built-ins (%s)"):format(resolved_name)
+    or ("Search SilverBullet (%s)"):format(resolved_name)
+  pick(resolved_name, items, title, result_entry, function(item)
     common.open_result(resolved_name, item)
   end, query and query ~= "" and { default_text = query } or nil)
 end
 
-function M.search(space_name, query)
+function M.search(space_name, query, opts)
   local _, resolved_name = config.space(space_name)
-  local options = local_index_options()
+  local include_builtin = opts and opts.include_builtin or false
+  local options = vim.tbl_extend("force", local_index_options(), { include_builtin = include_builtin })
   if options.async then
     if options.progress then
       log.notify("Indexing SilverBullet pages in the background")
     end
     search.full_text_async(resolved_name, nil, options, function(items, err, failures)
-      show_search_results(resolved_name, items, err, failures, query)
+      show_search_results(resolved_name, items, err, failures, query, include_builtin)
     end)
     return
   end
-  local items, err, failures = search.full_text(resolved_name)
-  show_search_results(resolved_name, items, err, failures, query)
+  local items, err, failures = search.full_text(resolved_name, nil, options)
+  show_search_results(resolved_name, items, err, failures, query, include_builtin)
 end
 
 local function show_backlinks(resolved_name, target_path, items, err, failures)

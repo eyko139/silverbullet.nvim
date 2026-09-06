@@ -14,8 +14,13 @@ function M.find(space)
   return require("silverbullet.picker").find(space)
 end
 
-function M.search(query, space)
-  return require("silverbullet.picker").search(space, query)
+function M.search(query, space, opts)
+  return require("silverbullet.picker").search(space, query, opts)
+end
+
+--- Search every page, including built-in/library content.
+function M.search_all(query, space)
+  return require("silverbullet.picker").search(space, query, { include_builtin = true })
 end
 
 function M.journal(space, offset_days)

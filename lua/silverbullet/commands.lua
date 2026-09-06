@@ -69,7 +69,14 @@ function M.setup()
   vim.api.nvim_create_user_command(
     "SilverBulletSearch",
     configured(function(opts)
-      require("silverbullet.picker").search(nil, opts.args)
+      require("silverbullet.picker").search(nil, opts.args, { include_builtin = false })
+    end),
+    { nargs = "*" }
+  )
+  vim.api.nvim_create_user_command(
+    "SilverBulletSearchAll",
+    configured(function(opts)
+      require("silverbullet.picker").search(nil, opts.args, { include_builtin = true })
     end),
     { nargs = "*" }
   )
@@ -173,6 +180,7 @@ function M.setup()
   vim.keymap.set("n", "<Plug>(SilverBulletFind)", "<Cmd>SilverBulletFind<CR>")
   vim.keymap.set("n", "<Plug>(SilverBulletSetToken)", "<Cmd>SilverBulletSetToken<CR>")
   vim.keymap.set("n", "<Plug>(SilverBulletSearch)", "<Cmd>SilverBulletSearch<CR>")
+  vim.keymap.set("n", "<Plug>(SilverBulletSearchAll)", "<Cmd>SilverBulletSearchAll<CR>")
   vim.keymap.set("n", "<Plug>(SilverBulletFollowLink)", "<Cmd>SilverBulletFollowLink<CR>")
   vim.keymap.set("n", "<Plug>(SilverBulletBacklinks)", "<Cmd>SilverBulletBacklinks<CR>")
   vim.keymap.set("n", "<Plug>(SilverBulletOpenWeb)", "<Cmd>SilverBulletOpenWeb<CR>")

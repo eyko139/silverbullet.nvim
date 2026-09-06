@@ -114,6 +114,32 @@ local function rebuild_derived(index)
   end
 end
 
+--- Report whether a page path belongs to SilverBullet's built-in/library
+--- content, as described by `search.builtin_patterns`.
+function M.is_builtin(path)
+  if type(path) ~= "string" then
+    return false
+  end
+  for _, pattern in ipairs(config.get().search.builtin_patterns or {}) do
+    if path:match(pattern) then
+      return true
+    end
+  end
+  return false
+end
+
+--- Copy `entries`, dropping built-in pages unless `opts.include_builtin`.
+local function filter_entries(entries, opts)
+  local include_builtin = opts and opts.include_builtin
+  local results = {}
+  for _, entry in ipairs(entries) do
+    if include_builtin or not M.is_builtin(entry.path) then
+      table.insert(results, vim.deepcopy(entry))
+    end
+  end
+  return results
+end
+
 function M.read_page(space_name, path, opts)
   opts = opts or {}
   local _, resolved_name = config.space(space_name)
@@ -300,17 +326,17 @@ function M.full_text_async(space_name, query, opts, callback)
     if needle == "" then
       needle = nil
     end
+    local candidates = filter_entries(index.lines, opts)
     if not needle then
-      callback(vim.deepcopy(index.lines), nil, failures)
+      callback(candidates, nil, failures)
       return
     end
     local matches = {}
-    for _, entry in ipairs(index.lines) do
+    for _, entry in ipairs(candidates) do
       local column = entry.text:lower():find(needle, 1, true)
       if column then
-        local match = vim.deepcopy(entry)
-        match.col = column
-        table.insert(matches, match)
+        entry.col = column
+        table.insert(matches, entry)
       end
     end
     callback(matches, nil, failures)
@@ -362,17 +388,17 @@ function M.full_text(space_name, query, opts)
   if needle == "" then
     needle = nil
   end
+  local candidates = filter_entries(index.lines, opts)
   if not needle then
-    return vim.deepcopy(index.lines), nil, failures
+    return candidates, nil, failures
   end
 
   local matches = {}
-  for _, entry in ipairs(index.lines) do
+  for _, entry in ipairs(candidates) do
     local column = entry.text:lower():find(needle, 1, true)
     if column then
-      local match = vim.deepcopy(entry)
-      match.col = column
-      table.insert(matches, match)
+      entry.col = column
+      table.insert(matches, entry)
     end
   end
   return matches, nil, failures

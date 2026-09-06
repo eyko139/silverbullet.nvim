@@ -20,6 +20,12 @@ local defaults = {
     telescope = {},
   },
   search = {
+    -- Lua patterns matched against page paths. Matching pages are treated as
+    -- built-in/library content and are skipped by the default search command.
+    builtin_patterns = {
+      "^Library/",
+      "^_plugs/",
+    },
     local_index = {
       async = true,
       max_concurrency = 4,
@@ -60,6 +66,10 @@ function M.setup(opts)
   opts = opts or {}
   session_tokens = {}
   config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), opts)
+  -- Lists must be replaced wholesale; vim.tbl_deep_extend merges them by index.
+  if opts.search and opts.search.builtin_patterns ~= nil then
+    config.search.builtin_patterns = vim.deepcopy(opts.search.builtin_patterns)
+  end
   if type(config.spaces) ~= "table" or vim.tbl_isempty(config.spaces) then
     error("silverbullet.nvim requires at least one configured space")
   end
@@ -86,6 +96,14 @@ function M.setup(opts)
     error("search.local_index.progress must be a boolean")
   end
   local_index.max_concurrency = math.floor(local_index.max_concurrency)
+  if type(config.search.builtin_patterns) ~= "table" then
+    error("search.builtin_patterns must be a list of Lua patterns")
+  end
+  for _, pattern in ipairs(config.search.builtin_patterns) do
+    if type(pattern) ~= "string" or pattern == "" then
+      error("search.builtin_patterns entries must be non-empty strings")
+    end
+  end
   return config
 end
 
